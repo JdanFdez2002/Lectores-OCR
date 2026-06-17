@@ -1,99 +1,77 @@
-import os                       # Manejar carpetas
-import tkinter as tk            # Da interfaz visual
-from tkinter import filedialog  # Da interfaz visual
-from PIL import Image, ImageTk  # Carga y muestra imágenes
-from paddleocr import PaddleOCR # Extractor de texto
-from datetime import datetime   # Da los timeStamp para los Outputs
+# =============================
+# Librerías
+# =============================
+import os
+import tkinter as tk            # Interfaz gráfica (GUI)
+from tkinter import filedialog  # Mostrar explorador de archivos nativo
+from PIL import Image, ImageTk  # Carga, procesa y adapta imágenes para que sean compatibles con Tkinter
+import funciones_OCR               # NUESTRO MÓDULO
 
-# Funcion de guardado de lectura (Formato fecha, nombre, creacion del txt)
-def guardar_resultado(texto):
-    fecha = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    nombre_archivo = f"lectura_{fecha}.txt"
-    ruta = os.path.join(OUTPUT_FOLDER, nombre_archivo)
 
-    with open(ruta, "w", encoding="utf-8") as archivo:
-        archivo.write(texto)
-    return ruta
-
-# Crear Carpeta salidas si no existe.
-OUTPUT_FOLDER = "OUTPUTS"
-if not os.path.exists(OUTPUT_FOLDER):
-    os.makedirs(OUTPUT_FOLDER)
-
-# OCR
-ocr = PaddleOCR(
-    use_textline_orientation=True,
-    lang='es'
-)
-
-# Ventana
+# =============================
+# Diseño de la Ventana (GUI)
+# =============================
 root = tk.Tk()
-root.title("Detector de Texto")
-root.geometry("900x700")
-
-# Imagen
+root.title("Lector v-1")  # Título superior de la ventana
+root.geometry("900x700")         # Dimensiones de la ventana (Ancho x Alto) en píxeles
+# Contenedor para mostrar la imagen seleccionada
 image_label = tk.Label(root)
 image_label.pack(pady=10)
-
-# Texto detectado
+# Caja de texto multilínea para presentar los resultados del OCR
 text_box = tk.Text(root, height=20, width=100)
 text_box.pack(pady=10)
 
-def cargar_imagen():
-    file_path = filedialog.askopenfilename(
-        filetypes=[("Imagenes", "*.png *.jpg *.jpeg")]
-    )
 
+# =============================
+# Funciones de Interacción
+# =============================
+def cargar_imagen():
+    file_path = filedialog.askopenfilename(filetypes=[("Imagenes", "*.png *.jpg *.jpeg")])  # Explorador de windows para buscar y seleccionar imagen condicionando formato de imagen
     if not file_path:
-        return
+        return # En caso de que el usuario cancele o cierre el explorador de archivos
 
     # =========================
     # Mostrar imagen
     # =========================
-    img = Image.open(file_path)
-    img.thumbnail((600, 600))
-
-    photo = ImageTk.PhotoImage(img)
-
-    image_label.config(image=photo)
-    image_label.image = photo
+    img = Image.open(file_path) # Abre la imagen desde la ruta obtenida
+    img.thumbnail((600, 600))   # Escala la imagen a un tamaño máximo de 600x600 manteniendo su proporción
+    photo = ImageTk.PhotoImage(img) # Transforma la imagen de Pillow a formato compatible con Tkinter
+    image_label.config(image=photo) # Asigna la imagen al contenedor visual
+    image_label.image = photo       # Guarda una referencia en memoria para evitar que Python la borre
 
     # =========================
-    # OCR
+    # OCR y Actualización
     # =========================
     try:
-        resultados = ocr.ocr(file_path)
+        # A QUÍ ESTÁ LA MAGIA: Llamamos a la lógica pesada que está en tu otro archivo
+        texto_final = funciones.procesar_imagen_ocr(file_path)
 
-        texto_final = ""
-
-        for linea in resultados[0]:
-
-            texto = linea[1][0]
-            score = linea[1][1]
-
-            texto_final += f"{texto} ({score:.2f})\n"
-
-        if texto_final.strip() == "":
-            texto_final = "No se detectó texto."
-
-        text_box.delete(1.0, tk.END)
-        text_box.insert(tk.END, texto_final)
+        text_box.delete(1.0, tk.END)         # Limpia por completo la caja de texto
+        text_box.insert(tk.END, texto_final) # Inserta el texto procesado por tu función externa
          
-        guardar_resultado(texto_final) #Guardar el dato en la carpeta
+        # AQUÍ TAMBIÉN: Guardamos el archivo usando la función de funciones.py
+        funciones.guardar_resultado(texto_final) 
 
     except Exception as e:
+        # Control de errores en caso de fallos críticos del motor de IA o archivos corruptos
         text_box.delete(1.0, tk.END)
         text_box.insert(tk.END, f"Error:\n{e}")
 
-# Botón
+
+# =============================
+# Botón de activación
+# =============================
 btn = tk.Button(
     root,
     text="Cargar Imagen",
-    command=cargar_imagen,
+    command=cargar_imagen, # Enlaza el clic del botón directamente con la función ejecutora
     height=2,
     width=20
 )
-
 btn.pack(pady=10)
 
-root.mainloop()
+
+# =============================
+# Encendido del Programa
+# =============================
+root.mainloop() # Mantiene la ventana abierta de manera persistente y escuchando clics
